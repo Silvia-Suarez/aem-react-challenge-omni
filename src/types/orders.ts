@@ -36,3 +36,52 @@ export interface OrdersPage {
   pageSize: number;
   totalPages: number;
 }
+
+/** External — untrusted wire shape. */
+export type RawOrderItem = {
+  id?: unknown;
+  name?: unknown;
+  quantity?: unknown;
+  price?: unknown;
+};
+
+export type RawOrder = {
+  id?: unknown;
+  placedAt?: unknown;
+  status?: unknown;
+  items?: RawOrderItem[] | null;
+  total?: unknown;
+};
+
+export type RawOrdersPage = {
+  orders?: unknown;
+  page?: unknown;
+  pageSize?: unknown;
+  totalPages?: unknown;
+};
+
+/** Internal — safe for UI. */
+export type NormalizedOrderItem = {
+  id: string;
+  name: string;
+  quantity: number;
+  price: number;
+};
+
+export type NormalizedOrder = {
+  id: string;
+  placedAtLabel: string;
+  placedAtMs: number | null;
+  status: string;
+  items: NormalizedOrderItem[];
+  total: number;
+  /** Derived from items.length > 0; reserved for the reorder/cart slice. */
+  canReorder: boolean;
+};
+
+export type NormalizedOrdersPage = {
+  orders: NormalizedOrder[];
+  page: number;
+  pageSize: number;
+  totalPages: number;
+};
