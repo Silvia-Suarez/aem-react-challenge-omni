@@ -1,16 +1,22 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { OrderCard } from "./OrderCard";
 import { useContentModel } from "./hooks/useContentModel";
 import { useOrders } from "./hooks/useOrders";
+import { useAppDispatch } from "@/store/hooks";
+import { addFromOrder } from "@/store/cartSlice";
+import type { CartItem } from "@/types/cart";
 import type { NormalizedOrder } from "@/types/orders";
 
 const FALLBACK_LABELS = {
   recentOrdersTitle: "Recent Orders",
+  reorderButtonLabel: "Reorder",
   emptyStateMessage: "You haven't placed an order yet.",
   errorStateMessage: "We couldn't load your orders. Please try again.",
 };
+
+const FEEDBACK_MS = 3000;
 
 type OrdersPaginationProps = {
   page: number;
@@ -52,12 +58,32 @@ function OrdersPagination({
   );
 }
 
+function toCartItems(order: NormalizedOrder): CartItem[] {
+  return order.items.map((item) => ({
+    id: item.id,
+    name: item.name,
+    quantity: item.quantity,
+    price: item.price,
+  }));
+}
+
+function feedbackMessage(quantityAdded: number): string {
+  if (quantityAdded === 1) return "1 item added to cart.";
+  return `${quantityAdded} items added to cart.`;
+}
+
 export function OrdersSection() {
   const [page, setPage] = useState(1);
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const feedbackTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const dispatch = useAppDispatch();
   const contentModel = useContentModel();
   const { data, isPending, isFetching, isError, refetch } = useOrders(page);
 
-  const labels = contentModel.data?.labels ?? FALLBACK_LABELS;
+  const labels = {
+    ...FALLBACK_LABELS,
+    ...contentModel.data?.labels,
+  };
   const hasData = Boolean(data);
   const showInitialLoading = isPending && !hasData;
   const showInitialError = isError && !hasData;
@@ -65,6 +91,24 @@ export function OrdersSection() {
   const showBackgroundFetch = isFetching && hasData;
 
   const totalPages = data?.totalPages ?? Math.max(page, 1);
+
+  useEffect(() => {
+    return () => {
+      if (feedbackTimer.current) clearTimeout(feedbackTimer.current);
+    };
+  }, []);
+
+  function handleReorder(order: NormalizedOrder) {
+    const cartItems = toCartItems(order);
+    const quantityAdded = cartItems.reduce((sum, item) => sum + item.quantity, 0);
+    if (quantityAdded === 0) return;
+
+    dispatch(addFromOrder(cartItems));
+    setFeedback(feedbackMessage(quantityAdded));
+
+    if (feedbackTimer.current) clearTimeout(feedbackTimer.current);
+    feedbackTimer.current = setTimeout(() => setFeedback(null), FEEDBACK_MS);
+  }
 
   if (showInitialLoading) {
     return (
@@ -103,6 +147,12 @@ export function OrdersSection() {
     <section aria-labelledby="recent-orders-heading">
       <h2 id="recent-orders-heading">{labels.recentOrdersTitle}</h2>
 
+      {feedback ? (
+        <p aria-live="polite" role="status">
+          {feedback}
+        </p>
+      ) : null}
+
       {showBackgroundFetch ? (
         <p aria-live="polite" role="status" style={{ marginTop: 0 }}>
           Updating orders…
@@ -124,7 +174,11 @@ export function OrdersSection() {
         <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
           {orders.map((order: NormalizedOrder) => (
             <li key={order.id}>
-              <OrderCard order={order} />
+              <OrderCard
+                order={order}
+                reorderLabel={labels.reorderButtonLabel}
+                onReorder={() => handleReorder(order)}
+              />
             </li>
           ))}
         </ul>

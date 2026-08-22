@@ -2,7 +2,10 @@ import type { NormalizedOrder } from "@/types/orders";
 
 type OrderCardProps = {
   order: NormalizedOrder;
+  reorderLabel: string;
+  onReorder: () => void;
 };
+
 const STATUS_LABELS: Record<string, string> = {
   PLACED: "Placed",
   PREPARING: "Preparing",
@@ -11,8 +14,9 @@ const STATUS_LABELS: Record<string, string> = {
   CANCELLED: "Cancelled",
 };
 
-export function OrderCard({ order }: OrderCardProps) {
+export function OrderCard({ order, reorderLabel, onReorder }: OrderCardProps) {
   const statusLabel = STATUS_LABELS[order.status] ?? "Unknown status";
+
   return (
     <article
       style={{
@@ -50,9 +54,15 @@ export function OrderCard({ order }: OrderCardProps) {
         </ul>
       )}
 
-      <p style={{ marginTop: 12, marginBottom: 0, fontWeight: 600 }}>
+      <p style={{ marginTop: 12, marginBottom: order.canReorder ? 12 : 0, fontWeight: 600 }}>
         Total: ${order.total.toFixed(2)}
       </p>
+
+      {order.canReorder ? (
+        <button type="button" onClick={onReorder}>
+          {reorderLabel}
+        </button>
+      ) : null}
     </article>
   );
 }
