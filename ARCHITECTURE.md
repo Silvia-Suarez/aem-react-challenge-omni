@@ -1,0 +1,15 @@
+# Architecture
+- React Query owns serve state as AEM content order history, including loading, errors, caching and pagination
+- Redux Toolkit owns application state, primarily the cart, because reordered items must be available across the application
+- API communication is kept outside UI components through a shared data-access layer
+- Authentication is centralized in the API client rather than handled by individual components
+- Access tokens are short-lived, so a 401 triggers a token refresh followed by a retry of the original request
+- Concurrent requests share a single refresh operation to avoid multiple refresh requests when a token expires
+- AEM content is treated as headless server data and consumed through the provided content-model endpoint
+- Orders are normalized before reaching the UI so components do not need to handle API inconsistencies directly
+- The API may return inconsistent date formats, undocumented statuses, and null order items
+- Unknown statuses are displayed using a safe fallback instead of causing the UI to fail
+- Orders without valid items cannot be reordered, but the remaining order information is still displayed
+- Failed pagination requests preserve already loaded data and expose a recoverable error state where possible
+- Tests focus on authentication refresh/retry, malformed order handling, and the reorder/cart flow
+- With more time, I would improve observability and add broader integration and accessibility testin.
