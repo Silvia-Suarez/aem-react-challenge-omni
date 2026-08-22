@@ -3,8 +3,16 @@ import type { NormalizedOrder } from "@/types/orders";
 type OrderCardProps = {
   order: NormalizedOrder;
 };
+const STATUS_LABELS: Record<string, string> = {
+  PLACED: "Placed",
+  PREPARING: "Preparing",
+  READY: "Ready",
+  COMPLETED: "Completed",
+  CANCELLED: "Cancelled",
+};
 
 export function OrderCard({ order }: OrderCardProps) {
+  const statusLabel = STATUS_LABELS[order.status] ?? "Unknown status";
   return (
     <article
       style={{
@@ -26,7 +34,7 @@ export function OrderCard({ order }: OrderCardProps) {
         <p style={{ margin: 0 }}>
           <span>{order.placedAtLabel}</span>
           {" · "}
-          <span>{order.status}</span>
+          <strong>{statusLabel}</strong>
         </p>
       </header>
 

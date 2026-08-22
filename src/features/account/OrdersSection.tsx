@@ -4,7 +4,7 @@ import { useState } from "react";
 import { OrderCard } from "./OrderCard";
 import { useContentModel } from "./hooks/useContentModel";
 import { useOrders } from "./hooks/useOrders";
-import { NormalizedOrder } from "@/types/orders";
+import type { NormalizedOrder } from "@/types/orders";
 
 const FALLBACK_LABELS = {
   recentOrdersTitle: "Recent Orders",
@@ -12,11 +12,50 @@ const FALLBACK_LABELS = {
   errorStateMessage: "We couldn't load your orders. Please try again.",
 };
 
+type OrdersPaginationProps = {
+  page: number;
+  totalPages: number;
+  onPageChange: (page: number) => void;
+};
+
+function OrdersPagination({
+  page,
+  totalPages,
+  onPageChange,
+}: OrdersPaginationProps) {
+  const showNav = totalPages > 1 || page > 1;
+  if (!showNav) return null;
+
+  return (
+    <nav
+      aria-label="Orders pagination"
+      style={{ display: "flex", gap: 12, alignItems: "center", marginTop: 12 }}
+    >
+      <button
+        type="button"
+        disabled={page <= 1}
+        onClick={() => onPageChange(Math.max(1, page - 1))}
+      >
+        Previous
+      </button>
+      <span>
+        Page {page} of {Math.max(totalPages, page)}
+      </span>
+      <button
+        type="button"
+        disabled={page >= totalPages}
+        onClick={() => onPageChange(page + 1)}
+      >
+        Next
+      </button>
+    </nav>
+  );
+}
+
 export function OrdersSection() {
   const [page, setPage] = useState(1);
   const contentModel = useContentModel();
-  const { data, isPending, isFetching, isError, refetch, isPlaceholderData } =
-    useOrders(page);
+  const { data, isPending, isFetching, isError, refetch } = useOrders(page);
 
   const labels = contentModel.data?.labels ?? FALLBACK_LABELS;
   const hasData = Boolean(data);
@@ -24,6 +63,8 @@ export function OrdersSection() {
   const showInitialError = isError && !hasData;
   const showRecoverableError = isError && hasData;
   const showBackgroundFetch = isFetching && hasData;
+
+  const totalPages = data?.totalPages ?? Math.max(page, 1);
 
   if (showInitialLoading) {
     return (
@@ -46,12 +87,16 @@ export function OrdersSection() {
             Retry
           </button>
         </div>
+        <OrdersPagination
+          page={page}
+          totalPages={totalPages}
+          onPageChange={setPage}
+        />
       </section>
     );
   }
 
   const orders = data?.orders ?? [];
-  const totalPages = data?.totalPages ?? 1;
   const isEmpty = orders.length === 0 && !isError;
 
   return (
@@ -85,27 +130,11 @@ export function OrdersSection() {
         </ul>
       )}
 
-      {totalPages > 1 ? (
-        <nav aria-label="Orders pagination" style={{ display: "flex", gap: 12, alignItems: "center" }}>
-          <button
-            type="button"
-            disabled={page <= 1 || (isFetching && isPlaceholderData)}
-            onClick={() => setPage((current) => Math.max(1, current - 1))}
-          >
-            Previous
-          </button>
-          <span>
-            Page {page} of {totalPages}
-          </span>
-          <button
-            type="button"
-            disabled={page >= totalPages || (isFetching && isPlaceholderData)}
-            onClick={() => setPage((current) => current + 1)}
-          >
-            Next
-          </button>
-        </nav>
-      ) : null}
+      <OrdersPagination
+        page={page}
+        totalPages={totalPages}
+        onPageChange={setPage}
+      />
     </section>
   );
 }
