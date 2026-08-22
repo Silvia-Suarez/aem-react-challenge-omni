@@ -45,7 +45,7 @@ function OrdersPagination({
         Previous
       </button>
       <span>
-        Page {page} of {Math.max(totalPages, page)}
+        Page {page} of {totalPages}
       </span>
       <button
         type="button"
@@ -76,27 +76,31 @@ export function OrdersSection() {
   const [page, setPage] = useState(1);
   const [feedback, setFeedback] = useState<string | null>(null);
   const feedbackTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** Pagination chrome only — not used to re-show previous page orders. */
+  const knownTotalPages = useRef(1);
   const dispatch = useAppDispatch();
   const contentModel = useContentModel();
-  const { data, isPending, isFetching, isError, refetch } = useOrders(page);
+  const { data, isPending, isError, refetch } = useOrders(page);
 
-  const labels = {
-    ...FALLBACK_LABELS,
-    ...contentModel.data?.labels,
-  };
-  const hasData = Boolean(data);
-  const showInitialLoading = isPending && !hasData;
-  const showInitialError = isError && !hasData;
-  const showRecoverableError = isError && hasData;
-  const showBackgroundFetch = isFetching && hasData;
-
-  const totalPages = data?.totalPages ?? Math.max(page, 1);
+  useEffect(() => {
+    if (data?.totalPages) {
+      knownTotalPages.current = data.totalPages;
+    }
+  }, [data]);
 
   useEffect(() => {
     return () => {
       if (feedbackTimer.current) clearTimeout(feedbackTimer.current);
     };
   }, []);
+
+  const labels = {
+    ...FALLBACK_LABELS,
+    ...contentModel.data?.labels,
+  };
+
+  const orders = data?.orders ?? [];
+  const totalPages = data?.totalPages ?? knownTotalPages.current;
 
   function handleReorder(order: NormalizedOrder) {
     const cartItems = toCartItems(order);
@@ -110,26 +114,12 @@ export function OrdersSection() {
     feedbackTimer.current = setTimeout(() => setFeedback(null), FEEDBACK_MS);
   }
 
-  if (showInitialLoading) {
+  if (isPending && !data) {
     return (
       <section aria-labelledby="recent-orders-heading">
         <h2 id="recent-orders-heading">{labels.recentOrdersTitle}</h2>
         <div aria-busy="true" aria-live="polite" role="status">
           Loading orders…
-        </div>
-      </section>
-    );
-  }
-
-  if (showInitialError) {
-    return (
-      <section aria-labelledby="recent-orders-heading">
-        <h2 id="recent-orders-heading">{labels.recentOrdersTitle}</h2>
-        <div role="status">
-          <p>{labels.errorStateMessage}</p>
-          <button type="button" onClick={() => void refetch()}>
-            Retry
-          </button>
         </div>
         <OrdersPagination
           page={page}
@@ -140,8 +130,28 @@ export function OrdersSection() {
     );
   }
 
-  const orders = data?.orders ?? [];
-  const isEmpty = orders.length === 0 && !isError;
+  if (isError) {
+    return (
+      <section aria-labelledby="recent-orders-heading">
+        <h2 id="recent-orders-heading">{labels.recentOrdersTitle}</h2>
+        <div role="status">
+          <p>{labels.errorStateMessage}</p>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button type="button" onClick={() => void refetch()}>
+              Retry
+            </button>
+          </div>
+        </div>
+        <OrdersPagination
+          page={page}
+          totalPages={totalPages}
+          onPageChange={setPage}
+        />
+      </section>
+    );
+  }
+
+  const isEmpty = orders.length === 0;
 
   return (
     <section aria-labelledby="recent-orders-heading">
@@ -151,21 +161,6 @@ export function OrdersSection() {
         <p aria-live="polite" role="status">
           {feedback}
         </p>
-      ) : null}
-
-      {showBackgroundFetch ? (
-        <p aria-live="polite" role="status" style={{ marginTop: 0 }}>
-          Updating orders…
-        </p>
-      ) : null}
-
-      {showRecoverableError ? (
-        <div role="status" style={{ marginBottom: 12 }}>
-          <p>{labels.errorStateMessage}</p>
-          <button type="button" onClick={() => void refetch()}>
-            Retry
-          </button>
-        </div>
       ) : null}
 
       {isEmpty ? (
